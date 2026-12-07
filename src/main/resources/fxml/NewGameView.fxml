@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane styleClass="root-pane"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.tlsim.ui.controller.NewGameController">
+
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="top-bar">
+            <padding>
+                <Insets bottom="14.0" left="24.0" right="24.0" top="14.0"/>
+            </padding>
+            <Label styleClass="brand-badge" text="TLSim"/>
+            <Label styleClass="top-bar-title" text="KONFIGURACJA NOWEJ ROZGRYWKI"/>
+        </HBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;">
+            <content>
+                <VBox alignment="TOP_CENTER" spacing="20.0">
+                    <padding>
+                        <Insets bottom="32.0" left="32.0" right="32.0" top="28.0"/>
+                    </padding>
+
+                    <VBox maxWidth="760.0" spacing="18.0" styleClass="card-panel">
+                        <padding>
+                            <Insets bottom="28.0" left="32.0" right="32.0" top="28.0"/>
+                        </padding>
+
+                        <Label styleClass="section-title" text="Ustawienia kampanii"/>
+                        <Label styleClass="muted-label"
+                               text="Dostosuj poziom trudności, cel końcowy oraz reguły symulacji przed objęciem zarządu sieci."/>
+
+                        <Separator styleClass="subtle-separator"/>
+
+                        <GridPane hgap="18.0" vgap="14.0">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="210.0" prefWidth="230.0"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="280.0"/>
+                            </columnConstraints>
+
+                            <Label styleClass="form-label" text="Nazwa zarządcy:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <TextField fx:id="playerNameField" promptText="Np. Zarządca" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+                            <Label styleClass="form-label" text="Poziom trudności:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                <ComboBox fx:id="difficultyCombo" maxWidth="Infinity"/>
+                                <Label fx:id="difficultyInfoLabel" styleClass="muted-label" wrapText="true"/>
+                            </VBox>
+
+                            <Label styleClass="form-label" text="Warunek końca gry:" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                <ComboBox fx:id="victoryConditionCombo" maxWidth="Infinity"/>
+                                <Label fx:id="victoryInfoLabel" styleClass="muted-label" wrapText="true"/>
+                            </VBox>
+
+                            <Label styleClass="form-label" text="Długość kadencji (lata):" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                            <Spinner fx:id="targetYearsSpinner" editable="true" maxWidth="160.0" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+
+                            <Label styleClass="form-label" text="Docelowy udział kolei (%):" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                            <Spinner fx:id="targetRailShareSpinner" editable="true" maxWidth="160.0" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+
+                            <Label styleClass="form-label" text="Opcjonalny seed mapy:" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+                            <HBox spacing="10.0" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                                <TextField fx:id="seedField" promptText="Pozostaw puste dla losowej mapy" HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="randomizeSeedButton" onAction="#handleRandomizeSeed" styleClass="secondary-button" text="Losuj"/>
+                            </HBox>
+                        </GridPane>
+
+                        <Separator styleClass="subtle-separator"/>
+
+                        <VBox spacing="10.0" styleClass="sub-card">
+                            <padding>
+                                <Insets bottom="14.0" left="16.0" right="16.0" top="14.0"/>
+                            </padding>
+                            <Label styleClass="card-title" text="Dodatkowe opcje symulacji"/>
+                            <CheckBox fx:id="randomIncidentsCheckBox" text="Zdarzenia losowe i awarie infrastruktury oraz taboru"/>
+                            <CheckBox fx:id="politicalShiftsCheckBox" text="Dynamiczne zmiany polityki rządu (wybory co 4 lata)"/>
+                        </VBox>
+
+                        <Label fx:id="validationErrorLabel" styleClass="error-label" wrapText="true"/>
+
+                        <HBox alignment="CENTER_RIGHT" spacing="12.0">
+                            <Button fx:id="backButton" onAction="#handleBack" styleClass="secondary-button" text="Wróć do menu"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="startGameButton" onAction="#handleStartGame" styleClass="primary-button" text="Rozpocznij grę"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+</BorderPane>
