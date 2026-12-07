@@ -1,38 +1,22 @@
 package com.tlsim;
 
+import com.tlsim.ui.SceneManager;
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
-
-import java.io.IOException;
-import java.net.URL;
 
 public class TLSimApplication extends Application {
     public static final String APP_TITLE = "TLSim - Symulator Logistyki Kolejowej";
-    public static final String STARTUP_FXML = "/fxml/StartupView.fxml";
-    public static final String STYLESHEET = "/styles/app.css";
+    public static final String MAIN_MENU_FXML = SceneManager.MAIN_MENU_FXML;
+    public static final String STYLESHEET = SceneManager.STYLESHEET;
 
     @Override
-    public void start(Stage primaryStage) throws IOException {
-        URL fxmlUrl = getClass().getResource(STARTUP_FXML);
-        if (fxmlUrl == null) {
-            throw new IllegalStateException("Brak pliku widoku: " + STARTUP_FXML);
-        }
-
-        Parent root = FXMLLoader.load(fxmlUrl);
-        Scene scene = new Scene(root, 1200, 760);
-
-        URL cssUrl = getClass().getResource(STYLESHEET);
-        if (cssUrl != null) {
-            scene.getStylesheets().add(cssUrl.toExternalForm());
-        }
-
+    public void start(Stage primaryStage) {
         primaryStage.setTitle(APP_TITLE);
         primaryStage.setMinWidth(1024);
         primaryStage.setMinHeight(680);
-        primaryStage.setScene(scene);
+
+        SceneManager sceneManager = new SceneManager(primaryStage);
+        sceneManager.showMainMenu();
         primaryStage.show();
     }
 

@@ -1,15 +1,288 @@
-.root-pane {
-    -fx-background-color: #14141c;
+.root {
+    -tls-bg: #111119;
+    -tls-surface: #1b1b28;
+    -tls-surface-alt: #242436;
+    -tls-border: #3a3456;
+    -tls-accent: #7c3aed;
+    -tls-accent-hover: #9055ff;
+    -tls-accent-pink: #ec4899;
+    -tls-text: #f4f4fa;
+    -tls-text-muted: #a6a4c2;
+    -tls-success: #22c55e;
+    -tls-warning: #f59e0b;
+    -tls-danger: #ef4444;
     -fx-font-family: "Segoe UI", "Inter", sans-serif;
+    -fx-base: #1b1b28;
+    -fx-background: #111119;
+    -fx-control-inner-background: #242436;
+    -fx-text-fill: #f4f4fa;
+}
+
+.root-pane {
+    -fx-background-color: linear-gradient(to bottom right, #111119, #19152a 60%, #241630);
+}
+
+.top-bar {
+    -fx-background-color: #1c1b29;
+    -fx-border-color: transparent transparent #5b21b6 transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+.top-bar-title {
+    -fx-text-fill: #c4b5fd;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.brand-badge {
+    -fx-background-color: linear-gradient(to right, #6366f1, #a855f7, #ec4899);
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 6;
+}
+
+.footer-bar {
+    -fx-background-color: #161522;
+    -fx-border-color: #2f2a47 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.hero-card,
+.card-panel {
+    -fx-background-color: rgba(27, 27, 40, 0.94);
+    -fx-background-radius: 16;
+    -fx-border-color: #4c3b85;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 24, 0.15, 0, 8);
+}
+
+.sub-card {
+    -fx-background-color: #232234;
+    -fx-background-radius: 10;
+    -fx-border-color: #3a3456;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
 }
 
 .app-title {
-    -fx-text-fill: #f5f5fa;
-    -fx-font-size: 32px;
+    -fx-text-fill: #f8f7ff;
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-alignment: center;
+}
+
+.section-title {
+    -fx-text-fill: #f4f4fa;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.card-title {
+    -fx-text-fill: #ddd6fe;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
 
 .app-subtitle {
-    -fx-text-fill: #b99cff;
-    -fx-font-size: 16px;
+    -fx-text-fill: #c7c4de;
+    -fx-font-size: 14px;
+}
+
+.muted-label {
+    -fx-text-fill: #9c99b8;
+    -fx-font-size: 12px;
+}
+
+.form-label {
+    -fx-text-fill: #e5e4f5;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.error-label {
+    -fx-text-fill: #fca5a5;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.subtle-separator *.line {
+    -fx-border-color: #3a3456;
+    -fx-border-width: 0.5 0 0 0;
+}
+
+.button {
+    -fx-cursor: hand;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 10 18 10 18;
+}
+
+.menu-button {
+    -fx-font-size: 15px;
+    -fx-padding: 12 24 12 24;
+}
+
+.primary-button {
+    -fx-background-color: linear-gradient(to right, #6d28d9, #a21caf);
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #c084fc;
+    -fx-border-width: 1;
+}
+
+.primary-button:hover {
+    -fx-background-color: linear-gradient(to right, #7c3aed, #c026d3);
+}
+
+.primary-button:disabled {
+    -fx-opacity: 0.45;
+}
+
+.secondary-button {
+    -fx-background-color: #27253b;
+    -fx-text-fill: #ede9fe;
+    -fx-border-color: #6d28d9;
+    -fx-border-width: 1.2;
+}
+
+.secondary-button:hover {
+    -fx-background-color: #343052;
+    -fx-border-color: #a855f7;
+}
+
+.accent-button {
+    -fx-background-color: linear-gradient(to right, #db2777, #f43f5e);
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #fbcfe8;
+    -fx-border-width: 1;
+}
+
+.accent-button:hover {
+    -fx-background-color: linear-gradient(to right, #ec4899, #fb7185);
+}
+
+.danger-button {
+    -fx-background-color: #351b26;
+    -fx-text-fill: #fecdd3;
+    -fx-border-color: #be123c;
+    -fx-border-width: 1;
+}
+
+.danger-button:hover {
+    -fx-background-color: #4c1d2e;
+    -fx-border-color: #f43f5e;
+}
+
+.text-field,
+.combo-box,
+.spinner {
+    -fx-background-color: #242436;
+    -fx-text-fill: #f4f4fa;
+    -fx-border-color: #433c66;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.text-field:focused,
+.combo-box:focused,
+.spinner:focused {
+    -fx-border-color: #a855f7;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #f4f4fa;
+    -fx-background-color: #242436;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #1f1e30;
+    -fx-border-color: #5b21b6;
+}
+
+.combo-box-popup .list-view .list-cell:hover,
+.combo-box-popup .list-view .list-cell:selected {
+    -fx-background-color: #5b21b6;
+    -fx-text-fill: #ffffff;
+}
+
+.check-box {
+    -fx-text-fill: #e5e4f5;
+    -fx-font-size: 13px;
+}
+
+.check-box .box {
+    -fx-background-color: #242436;
+    -fx-border-color: #6d28d9;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.check-box:selected .mark {
+    -fx-background-color: #ec4899;
+}
+
+.table-view {
+    -fx-background-color: #1b1b28;
+    -fx-border-color: #3e3761;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-table-cell-border-color: #2d2945;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #26233a;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-size: 36px;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #ddd6fe;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+
+.table-row-cell {
+    -fx-background-color: #1e1d2e;
+    -fx-text-fill: #f4f4fa;
+    -fx-cell-size: 36px;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #232236;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #5b21b6;
+    -fx-text-fill: #ffffff;
+}
+
+.progress-bar {
+    -fx-accent: #22c55e;
+}
+
+.progress-bar .track {
+    -fx-background-color: #2b2740;
+    -fx-background-radius: 6;
+}
+
+.progress-bar .bar {
+    -fx-background-radius: 6;
+}
+
+.tls-dialog {
+    -fx-background-color: #1b1b28;
+}
+
+.tls-dialog .content.label {
+    -fx-text-fill: #f4f4fa;
+    -fx-font-size: 13px;
 }

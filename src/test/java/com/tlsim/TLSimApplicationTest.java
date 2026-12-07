@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TLSimApplicationTest {
 
     @Test
-    void shouldExposeStartupResourcesOnClasspath() {
-        assertNotNull(TLSimApplication.class.getResource(TLSimApplication.STARTUP_FXML));
+    void shouldExposeMainMenuAndStylesheetResourcesOnClasspath() {
+        assertNotNull(TLSimApplication.class.getResource(TLSimApplication.MAIN_MENU_FXML));
         assertNotNull(TLSimApplication.class.getResource(TLSimApplication.STYLESHEET));
     }
 
