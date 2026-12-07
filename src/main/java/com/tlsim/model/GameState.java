@@ -41,6 +41,40 @@ public class GameState {
         }
     }
 
+    public enum MaintenanceLevel {
+        MINIMAL("Oszczędnościowy", 0.70, 1.35, 1.30),
+        STANDARD("Standardowy", 1.00, 1.00, 1.00),
+        PREVENTIVE("Prewencyjny", 1.35, 0.62, 0.65);
+
+        private final String displayName;
+        private final double costMultiplier;
+        private final double wearMultiplier;
+        private final double riskMultiplier;
+
+        MaintenanceLevel(String displayName, double costMultiplier, double wearMultiplier, double riskMultiplier) {
+            this.displayName = displayName;
+            this.costMultiplier = costMultiplier;
+            this.wearMultiplier = wearMultiplier;
+            this.riskMultiplier = riskMultiplier;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public double getCostMultiplier() {
+            return costMultiplier;
+        }
+
+        public double getWearMultiplier() {
+            return wearMultiplier;
+        }
+
+        public double getRiskMultiplier() {
+            return riskMultiplier;
+        }
+    }
+
     private GameConfig config;
     private int currentYear;
     private GamePhase phase;
@@ -51,6 +85,7 @@ public class GameState {
     private long currentYearInvestmentSpending;
     private int ministryTrust;
     private MinistryGoal.GovernmentVision governmentVision;
+    private MaintenanceLevel maintenanceLevel;
     private int nextElectionYear;
 
     private List<City> cities;
@@ -76,6 +111,7 @@ public class GameState {
         this.currentYearInvestmentSpending = 0L;
         this.ministryTrust = 65;
         this.governmentVision = MinistryGoal.GovernmentVision.PASSENGER_MOBILITY;
+        this.maintenanceLevel = MaintenanceLevel.STANDARD;
         this.nextElectionYear = config.getStartYear() + 4;
         this.cities = new ArrayList<>();
         this.tracks = new ArrayList<>();
@@ -297,6 +333,14 @@ public class GameState {
 
     public void setGovernmentVision(MinistryGoal.GovernmentVision governmentVision) {
         this.governmentVision = Objects.requireNonNull(governmentVision);
+    }
+
+    public MaintenanceLevel getMaintenanceLevel() {
+        return maintenanceLevel == null ? MaintenanceLevel.STANDARD : maintenanceLevel;
+    }
+
+    public void setMaintenanceLevel(MaintenanceLevel maintenanceLevel) {
+        this.maintenanceLevel = Objects.requireNonNull(maintenanceLevel, "Poziom utrzymania jest wymagany.");
     }
 
     public int getNextElectionYear() {

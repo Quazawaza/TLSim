@@ -94,7 +94,8 @@ public class EconomyService {
 
     public long calculateAnnualTrackMaintenance(GameState state) {
         double costMultiplier = state.getConfig().getDifficulty().getCostMultiplier()
-                * state.getMaintenanceCostMultiplier();
+                * state.getMaintenanceCostMultiplier()
+                * state.getMaintenanceLevel().getCostMultiplier();
         double total = 0.0;
         for (TrackSegment track : state.getTracks()) {
             total += track.getAnnualMaintenanceCost() * costMultiplier;
