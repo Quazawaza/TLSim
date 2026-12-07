@@ -11,7 +11,6 @@ import com.tlsim.model.YearReport;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 public class GameEngine {
@@ -20,6 +19,8 @@ public class GameEngine {
     private final MapGenerator mapGenerator;
     private final NetworkService networkService;
     private final EconomyService economyService;
+    private final MaintenanceService maintenanceService;
+    private final IncidentEngine incidentEngine;
 
     public GameEngine() {
         this(new MapGenerator(), new NetworkService());
@@ -30,9 +31,33 @@ public class GameEngine {
     }
 
     public GameEngine(MapGenerator mapGenerator, NetworkService networkService, EconomyService economyService) {
+        this(
+                mapGenerator,
+                networkService,
+                economyService,
+                new MaintenanceService(networkService, economyService)
+        );
+    }
+
+    public GameEngine(MapGenerator mapGenerator, NetworkService networkService,
+                      EconomyService economyService, MaintenanceService maintenanceService) {
+        this(
+                mapGenerator,
+                networkService,
+                economyService,
+                maintenanceService,
+                new IncidentEngine(networkService, maintenanceService)
+        );
+    }
+
+    public GameEngine(MapGenerator mapGenerator, NetworkService networkService,
+                      EconomyService economyService, MaintenanceService maintenanceService,
+                      IncidentEngine incidentEngine) {
         this.mapGenerator = Objects.requireNonNull(mapGenerator, "Generator mapy jest wymagany.");
         this.networkService = Objects.requireNonNull(networkService, "Serwis sieci jest wymagany.");
         this.economyService = Objects.requireNonNull(economyService, "Serwis ekonomii jest wymagany.");
+        this.maintenanceService = Objects.requireNonNull(maintenanceService, "Serwis utrzymania jest wymagany.");
+        this.incidentEngine = Objects.requireNonNull(incidentEngine, "Silnik awarii jest wymagany.");
     }
 
     public GameState startNewGame(GameConfig config) {
@@ -69,11 +94,15 @@ public class GameEngine {
         long investmentSpending = state.getCurrentYearInvestmentSpending();
         long startingBudget = state.getBudget() + investmentSpending;
 
-        EconomyService.AnnualEconomyResult economy = economyService.simulateAnnualEconomy(state, 0.0);
-        applyBaselineAnnualWear(state);
+        IncidentEngine.IncidentBatchResult incidentBatch = incidentEngine.simulateAnnualIncidents(state);
+        EconomyService.AnnualEconomyResult economy = economyService.simulateAnnualEconomy(
+                state,
+                incidentBatch.totalCapacityPenalty()
+        );
+        MaintenanceService.MaintenanceSummary maintenanceSummary = maintenanceService.applyAnnualWear(state);
 
-        long incidentCosts = 0L;
-        int incidentsCount = 0;
+        long incidentCosts = incidentBatch.totalFinancialCost();
+        int incidentsCount = incidentBatch.incidents().size();
 
         long netOperating = economy.transportRevenue()
                 + economy.ministrySubsidy()
@@ -81,10 +110,16 @@ public class GameEngine {
                 - economy.maintenanceCosts()
                 - incidentCosts;
         state.adjustBudget(netOperating);
+        if (incidentBatch.trustPenalty() > 0) {
+            state.adjustMinistryTrust(-incidentBatch.trustPenalty());
+        }
 
         state.setPhase(GameState.GamePhase.EVALUATION);
 
-        List<String> highlights = new ArrayList<>(economy.highlights());
+        List<String> highlights = new ArrayList<>();
+        highlights.addAll(incidentBatch.highlights());
+        highlights.addAll(economy.highlights());
+        highlights.addAll(maintenanceSummary.warnings());
         evaluateGameOutcome(state, highlights);
 
         YearReport report = new YearReport(
@@ -123,20 +158,19 @@ public class GameEngine {
         state.setPhase(GameState.GamePhase.PLANNING);
     }
 
-    private void applyBaselineAnnualWear(GameState state) {
-        Map<String, Integer> loads = networkService.calculateTrackLoads(state);
-        for (TrackSegment track : state.getTracks()) {
-            int load = loads.getOrDefault(track.getId(), 0);
-            double wear = 2.5 + Math.min(6, load) * 1.2;
-            track.degrade(wear);
-        }
+    public void setMaintenanceLevel(GameState state, GameState.MaintenanceLevel level) {
+        ensurePlanningAllowed(state);
+        state.setMaintenanceLevel(level);
+    }
 
-        for (RollingStock train : state.getFleet()) {
-            boolean active = train.isAssigned()
-                    && state.findRouteById(train.getAssignedRouteId()).map(Route::isActive).orElse(false);
-            train.incrementAge();
-            train.degrade(active ? 4.5 : 1.5);
-        }
+    public long performNetworkPreventiveInspection(GameState state) {
+        ensurePlanningAllowed(state);
+        return maintenanceService.performNetworkPreventiveInspection(state);
+    }
+
+    public long performPreventiveTrackOverhaul(GameState state, String trackId) {
+        ensurePlanningAllowed(state);
+        return maintenanceService.performPreventiveTrackOverhaul(state, trackId);
     }
 
     private void evaluateGameOutcome(GameState state, List<String> highlights) {
@@ -463,5 +497,13 @@ public class GameEngine {
 
     public EconomyService getEconomyService() {
         return economyService;
+    }
+
+    public MaintenanceService getMaintenanceService() {
+        return maintenanceService;
+    }
+
+    public IncidentEngine getIncidentEngine() {
+        return incidentEngine;
     }
 }
