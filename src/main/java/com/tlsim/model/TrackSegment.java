@@ -4,9 +4,9 @@ import java.util.Objects;
 
 public class TrackSegment {
     public enum TrackType {
-        SINGLE_TRACK("Linia jednotorowa", 4, 80, 120_000, 3_000),
-        DOUBLE_TRACK("Linia dwutorowa", 10, 140, 260_000, 6_500),
-        HIGH_SPEED("Kolej Dużych Prędkości", 16, 250, 550_000, 14_000);
+        SINGLE_TRACK("Linia jednotorowa", 4, 80, 30_000, 1_200),
+        DOUBLE_TRACK("Linia dwutorowa", 10, 140, 65_000, 2_400),
+        HIGH_SPEED("Kolej Dużych Prędkości", 16, 250, 140_000, 5_000);
 
         private final String displayName;
         private final int baseCapacity;

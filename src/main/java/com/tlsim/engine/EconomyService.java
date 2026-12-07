@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.Objects;
 
 public class EconomyService {
-    private static final double ELECTRIFICATION_COST_PER_KM = 75_000.0;
-    private static final double REPAIR_COST_PER_KM_PER_POINT = 1_400.0;
+    private static final double ELECTRIFICATION_COST_PER_KM = 18_000.0;
+    private static final double REPAIR_COST_PER_KM_PER_POINT = 250.0;
     private static final double TRAIN_SERVICE_COST_RATIO = 0.0035;
     private static final long BASE_MINISTRY_SUBSIDY = 2_400_000L;
     private static final double PASSENGER_REFERENCE_TARIFF = 28.0;
@@ -53,7 +53,7 @@ public class EconomyService {
     }
 
     public long calculateTrackUpgradeCost(TrackSegment track, TrackSegment.TrackType targetType, GameConfig config) {
-        double deltaPerKm = Math.max(80_000.0, targetType.getBuildCostPerKm() - track.getTrackType().getBuildCostPerKm() * 0.6);
+        double deltaPerKm = Math.max(20_000.0, targetType.getBuildCostPerKm() - track.getTrackType().getBuildCostPerKm() * 0.6);
         double total = track.getLengthKm() * deltaPerKm;
         if (targetType == TrackSegment.TrackType.HIGH_SPEED && !track.isElectrified()) {
             total += track.getLengthKm() * ELECTRIFICATION_COST_PER_KM;
