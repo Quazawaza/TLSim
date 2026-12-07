@@ -3,7 +3,12 @@ package com.tlsim.persistence;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import com.tlsim.model.City;
+import com.tlsim.model.GameConfig;
 import com.tlsim.model.GameState;
+import com.tlsim.model.RollingStock;
+import com.tlsim.model.Route;
+import com.tlsim.model.TrackSegment;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,8 +19,12 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -117,9 +126,7 @@ public class SaveGameService {
                 throw new SaveGameException("Plik zapisu jest pusty.");
             }
             SaveFileEnvelope envelope = gson.fromJson(content, SaveFileEnvelope.class);
-            if (envelope == null || envelope.state == null) {
-                throw new SaveGameException("Plik zapisu nie zawiera poprawnego stanu gry.");
-            }
+            validateEnvelope(envelope);
             return envelope.state;
         } catch (SaveGameException e) {
             throw e;
@@ -222,10 +229,7 @@ public class SaveGameService {
         try {
             String content = Files.readString(file, StandardCharsets.UTF_8);
             SaveFileEnvelope envelope = gson.fromJson(content, SaveFileEnvelope.class);
-            if (envelope == null || envelope.state == null || envelope.state.getConfig() == null
-                    || envelope.state.getConfig().getDifficulty() == null) {
-                return null;
-            }
+            validateEnvelope(envelope);
             String fileName = file.getFileName().toString();
             String slotName = fileName.substring(0, fileName.length() - FILE_EXTENSION.length());
             String displayName = (envelope.saveName == null || envelope.saveName.isBlank())
@@ -245,5 +249,135 @@ public class SaveGameService {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private void validateEnvelope(SaveFileEnvelope envelope) throws SaveGameException {
+        if (envelope == null) {
+            throw new SaveGameException("Plik zapisu jest niekompletny lub uszkodzony.");
+        }
+        if (envelope.formatVersion < 1 || envelope.formatVersion > CURRENT_FORMAT_VERSION) {
+            throw new SaveGameException("Niezgodna wersja formatu zapisu: " + envelope.formatVersion
+                    + " (obsługiwana: " + CURRENT_FORMAT_VERSION + ").");
+        }
+        if (envelope.state == null) {
+            throw new SaveGameException("Plik zapisu nie zawiera danych stanu gry.");
+        }
+        validateGameState(envelope.state);
+    }
+
+    private void validateGameState(GameState state) throws SaveGameException {
+        try {
+            GameConfig config = state.getConfig();
+            if (config == null || config.getDifficulty() == null || config.getVictoryCondition() == null) {
+                throw new SaveGameException("Zapis ma niekompletną konfigurację gry.");
+            }
+            if (state.getPhase() == null || state.getStatus() == null || state.getGovernmentVision() == null) {
+                throw new SaveGameException("Zapis nie zawiera podstawowego stanu cyklu lub polityki gry.");
+            }
+            if (state.getCurrentYear() < 1950) {
+                throw new SaveGameException("Nieprawidłowy rok rozgrywki w pliku zapisu: " + state.getCurrentYear());
+            }
+            if (state.getMinistryTrust() < 0 || state.getMinistryTrust() > 100) {
+                throw new SaveGameException("Nieprawidłowa wartość zaufania ministerstwa w zapisie.");
+            }
+
+            List<City> cities = state.getCities();
+            List<TrackSegment> tracks = state.getTracks();
+            List<RollingStock> fleet = state.getFleet();
+            List<Route> routes = state.getRoutes();
+            state.getArchivedGoals();
+            state.getTechnologies();
+            state.getTenders();
+            state.getIncidents();
+            state.getYearReports();
+
+            if (cities.isEmpty()) {
+                throw new SaveGameException("Zapis nie zawiera żadnych miast na mapie.");
+            }
+
+            Set<String> cityIds = new HashSet<>();
+            for (City city : cities) {
+                if (city == null || isBlank(city.getId()) || isBlank(city.getName())) {
+                    throw new SaveGameException("Zapis zawiera nieprawidłową definicję miasta.");
+                }
+                if (!cityIds.add(city.getId())) {
+                    throw new SaveGameException("Zapis zawiera zduplikowany identyfikator miasta: " + city.getId());
+                }
+                if (city.getPopulation() < 0 || city.getStationLevel() < 1 || city.getStationLevel() > City.MAX_STATION_LEVEL) {
+                    throw new SaveGameException("Zapis zawiera nieprawidłowe parametry miasta: " + city.getName());
+                }
+            }
+
+            Map<String, TrackSegment> tracksById = new HashMap<>();
+            for (TrackSegment track : tracks) {
+                if (track == null || isBlank(track.getId()) || track.getTrackType() == null || track.getLengthKm() <= 0) {
+                    throw new SaveGameException("Zapis zawiera uszkodzoną definicję odcinka toru.");
+                }
+                if (tracksById.put(track.getId(), track) != null) {
+                    throw new SaveGameException("Zapis zawiera zduplikowany identyfikator toru: " + track.getId());
+                }
+                if (!cityIds.contains(track.getFromCityId()) || !cityIds.contains(track.getToCityId())
+                        || track.getFromCityId().equals(track.getToCityId())) {
+                    throw new SaveGameException("Odcinek toru " + track.getId() + " odwołuje się do nieprawidłowych miast.");
+                }
+            }
+
+            Set<String> routeIds = new HashSet<>();
+            for (Route route : routes) {
+                if (route == null || isBlank(route.getId()) || isBlank(route.getName())
+                        || route.getCategory() == null || route.getTariffRate() <= 0) {
+                    throw new SaveGameException("Zapis zawiera uszkodzoną definicję połączenia.");
+                }
+                if (!routeIds.add(route.getId())) {
+                    throw new SaveGameException("Zapis zawiera zduplikowany identyfikator połączenia: " + route.getId());
+                }
+            }
+
+            Set<String> trainIds = new HashSet<>();
+            for (RollingStock train : fleet) {
+                if (train == null || isBlank(train.getId()) || isBlank(train.getName())
+                        || train.getType() == null || train.getAgeYears() < 0) {
+                    throw new SaveGameException("Zapis zawiera uszkodzoną definicję taboru.");
+                }
+                if (!trainIds.add(train.getId())) {
+                    throw new SaveGameException("Zapis zawiera zduplikowany identyfikator składu: " + train.getId());
+                }
+                if (train.isAssigned() && !routeIds.contains(train.getAssignedRouteId())) {
+                    throw new SaveGameException("Skład " + train.getId() + " odwołuje się do nieistniejącego połączenia.");
+                }
+            }
+
+            for (Route route : routes) {
+                List<String> routeCities = route.getCityIds();
+                List<String> routeTracks = route.getTrackSegmentIds();
+                if (routeCities.size() < 2 || routeTracks.size() != routeCities.size() - 1) {
+                    throw new SaveGameException("Połączenie " + route.getId() + " ma niespójną liczbę przystanków i odcinków.");
+                }
+                for (String cityId : routeCities) {
+                    if (!cityIds.contains(cityId)) {
+                        throw new SaveGameException("Połączenie " + route.getId() + " odwołuje się do nieistniejącego miasta: " + cityId);
+                    }
+                }
+                for (int i = 0; i < routeTracks.size(); i++) {
+                    TrackSegment segment = tracksById.get(routeTracks.get(i));
+                    if (segment == null || !segment.connects(routeCities.get(i), routeCities.get(i + 1))) {
+                        throw new SaveGameException("Połączenie " + route.getId() + " ma niespójny odcinek toru.");
+                    }
+                }
+                for (String trainId : route.getAssignedTrainIds()) {
+                    if (!trainIds.contains(trainId)) {
+                        throw new SaveGameException("Połączenie " + route.getId() + " odwołuje się do nieistniejącego składu: " + trainId);
+                    }
+                }
+            }
+        } catch (SaveGameException e) {
+            throw e;
+        } catch (NullPointerException | IllegalArgumentException e) {
+            throw new SaveGameException("Plik zapisu ma brakujące lub niespójne pola danych.", e);
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
