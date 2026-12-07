@@ -7,9 +7,11 @@ import com.tlsim.model.RollingStock;
 import com.tlsim.model.Route;
 import com.tlsim.model.TrackSegment;
 import com.tlsim.model.TrainType;
+import com.tlsim.model.YearReport;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public class GameEngine {
@@ -35,8 +37,156 @@ public class GameEngine {
 
     public GameState startNewGame(GameConfig config) {
         GameState state = mapGenerator.createInitialGameState(config);
+        state.setPhase(GameState.GamePhase.NEW_YEAR);
+        state.resetCurrentYearInvestmentSpending();
         state.setPhase(GameState.GamePhase.PLANNING);
         return state;
+    }
+
+    public YearReport advanceYear(GameState state) {
+        beginSimulation(state);
+        YearReport report = completeSimulationAndEvaluate(state);
+        if (!state.isGameOver()) {
+            startNextYear(state);
+        }
+        return report;
+    }
+
+    public void beginSimulation(GameState state) {
+        ensurePlanningAllowed(state);
+        state.setPhase(GameState.GamePhase.SIMULATION);
+    }
+
+    public YearReport completeSimulationAndEvaluate(GameState state) {
+        Objects.requireNonNull(state, "Stan gry jest wymagany.");
+        if (state.isGameOver()) {
+            throw new IllegalStateException("Rozgrywka została już zakończona.");
+        }
+        if (state.getPhase() != GameState.GamePhase.SIMULATION) {
+            throw new IllegalStateException("Ewaluacja wymaga wcześniejszego rozpoczęcia fazy Symulacji.");
+        }
+
+        long investmentSpending = state.getCurrentYearInvestmentSpending();
+        long startingBudget = state.getBudget() + investmentSpending;
+
+        EconomyService.AnnualEconomyResult economy = economyService.simulateAnnualEconomy(state, 0.0);
+        applyBaselineAnnualWear(state);
+
+        long incidentCosts = 0L;
+        int incidentsCount = 0;
+
+        long netOperating = economy.transportRevenue()
+                + economy.ministrySubsidy()
+                - economy.operatingCosts()
+                - economy.maintenanceCosts()
+                - incidentCosts;
+        state.adjustBudget(netOperating);
+
+        state.setPhase(GameState.GamePhase.EVALUATION);
+
+        List<String> highlights = new ArrayList<>(economy.highlights());
+        evaluateGameOutcome(state, highlights);
+
+        YearReport report = new YearReport(
+                state.getCurrentYear(),
+                startingBudget,
+                economy.transportRevenue(),
+                economy.ministrySubsidy(),
+                economy.operatingCosts(),
+                economy.maintenanceCosts(),
+                incidentCosts,
+                investmentSpending,
+                state.getBudget(),
+                economy.passengersTransported(),
+                economy.freightTonsTransported(),
+                state.getAverageRailShare(),
+                state.getAverageTrackCondition(),
+                state.getMinistryTrust(),
+                incidentsCount,
+                highlights
+        );
+        state.addYearReport(report);
+        return report;
+    }
+
+    public void startNextYear(GameState state) {
+        Objects.requireNonNull(state, "Stan gry jest wymagany.");
+        if (state.getPhase() != GameState.GamePhase.EVALUATION) {
+            throw new IllegalStateException("Nowy rok można rozpocząć dopiero po fazie Ewaluacji.");
+        }
+        if (state.isGameOver()) {
+            return;
+        }
+        state.setPhase(GameState.GamePhase.NEW_YEAR);
+        state.setCurrentYear(state.getCurrentYear() + 1);
+        state.resetCurrentYearInvestmentSpending();
+        state.setPhase(GameState.GamePhase.PLANNING);
+    }
+
+    private void applyBaselineAnnualWear(GameState state) {
+        Map<String, Integer> loads = networkService.calculateTrackLoads(state);
+        for (TrackSegment track : state.getTracks()) {
+            int load = loads.getOrDefault(track.getId(), 0);
+            double wear = 2.5 + Math.min(6, load) * 1.2;
+            track.degrade(wear);
+        }
+
+        for (RollingStock train : state.getFleet()) {
+            boolean active = train.isAssigned()
+                    && state.findRouteById(train.getAssignedRouteId()).map(Route::isActive).orElse(false);
+            train.incrementAge();
+            train.degrade(active ? 4.5 : 1.5);
+        }
+    }
+
+    private void evaluateGameOutcome(GameState state, List<String> highlights) {
+        long bankruptcyThreshold = state.getConfig().getDifficulty().getBankruptcyThreshold();
+        if (state.getBudget() < bankruptcyThreshold) {
+            String reason = "Budżet spadł poniżej progu bankructwa (" + bankruptcyThreshold + " PLN).";
+            state.finishGame(GameState.GameStatus.BANKRUPTCY, reason);
+            highlights.add("BANKRUCTWO: " + reason);
+            return;
+        }
+
+        if (state.getMinistryTrust() <= 0) {
+            String reason = "Ministerstwo odwołało zarządcę z powodu utraty zaufania.";
+            state.finishGame(GameState.GameStatus.DISMISSED, reason);
+            highlights.add("ZWOLNIENIE: " + reason);
+            return;
+        }
+
+        GameConfig config = state.getConfig();
+        switch (config.getVictoryCondition()) {
+            case MODERNIZATION_TERM -> {
+                if (state.getCurrentYear() >= config.getTargetEndYear()) {
+                    if (state.getMinistryTrust() >= 40) {
+                        String reason = "Ukończono kadencję modernizacyjną do roku " + config.getTargetEndYear() + ".";
+                        state.finishGame(GameState.GameStatus.VICTORY, reason);
+                        highlights.add("SUKCES: " + reason);
+                    } else {
+                        String reason = "Zakończono kadencję ze zbyt niskim zaufaniem ministerstwa.";
+                        state.finishGame(GameState.GameStatus.DISMISSED, reason);
+                        highlights.add("PORAŻKA: " + reason);
+                    }
+                }
+            }
+            case RAIL_DOMINANCE -> {
+                if (state.getAverageRailShare() >= config.getTargetRailShare()) {
+                    String reason = "Osiągnięto docelowy udział kolei w rynku transportowym.";
+                    state.finishGame(GameState.GameStatus.VICTORY, reason);
+                    highlights.add("SUKCES: " + reason);
+                }
+            }
+            case GREEN_NETWORK -> {
+                if (state.getElectrificationRatio() >= 0.75 && state.getAverageTrackCondition() >= 75.0) {
+                    String reason = "Zbudowano nowoczesną i zelektryfikowaną sieć kolejową.";
+                    state.finishGame(GameState.GameStatus.VICTORY, reason);
+                    highlights.add("SUKCES: " + reason);
+                }
+            }
+            case SANDBOX -> {
+            }
+        }
     }
 
     public TrackSegment buildTrack(GameState state, String fromCityId, String toCityId,
