@@ -47,6 +47,7 @@ public class Tender {
     private TrainType offeredTrainType;
     private String targetTrackId;
     private TenderStatus status;
+    private boolean bidSubmitted;
 
     public Tender(String id, String title, String description, TenderType type,
                   long bidCost, long rewardValue, double successProbability,
@@ -71,10 +72,25 @@ public class Tender {
         this.offeredTrainType = offeredTrainType;
         this.targetTrackId = targetTrackId;
         this.status = TenderStatus.OPEN;
+        this.bidSubmitted = false;
     }
 
     public boolean isOpen() {
         return status == TenderStatus.OPEN;
+    }
+
+    public boolean isBidSubmitted() {
+        return bidSubmitted;
+    }
+
+    public void submitBid() {
+        if (!isOpen()) {
+            throw new IllegalStateException("Przetarg nie jest już otwarty.");
+        }
+        if (bidSubmitted) {
+            throw new IllegalStateException("Oferta w tym przetargu została już złożona.");
+        }
+        this.bidSubmitted = true;
     }
 
     public void markWon() {

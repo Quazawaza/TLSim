@@ -21,6 +21,9 @@ public class GameEngine {
     private final EconomyService economyService;
     private final MaintenanceService maintenanceService;
     private final IncidentEngine incidentEngine;
+    private final MinistryService ministryService;
+    private final ResearchService researchService;
+    private final TenderService tenderService;
 
     public GameEngine() {
         this(new MapGenerator(), new NetworkService());
@@ -53,17 +56,39 @@ public class GameEngine {
     public GameEngine(MapGenerator mapGenerator, NetworkService networkService,
                       EconomyService economyService, MaintenanceService maintenanceService,
                       IncidentEngine incidentEngine) {
+        this(
+                mapGenerator,
+                networkService,
+                economyService,
+                maintenanceService,
+                incidentEngine,
+                new MinistryService(networkService),
+                new ResearchService(),
+                new TenderService(economyService)
+        );
+    }
+
+    public GameEngine(MapGenerator mapGenerator, NetworkService networkService,
+                      EconomyService economyService, MaintenanceService maintenanceService,
+                      IncidentEngine incidentEngine, MinistryService ministryService,
+                      ResearchService researchService, TenderService tenderService) {
         this.mapGenerator = Objects.requireNonNull(mapGenerator, "Generator mapy jest wymagany.");
         this.networkService = Objects.requireNonNull(networkService, "Serwis sieci jest wymagany.");
         this.economyService = Objects.requireNonNull(economyService, "Serwis ekonomii jest wymagany.");
         this.maintenanceService = Objects.requireNonNull(maintenanceService, "Serwis utrzymania jest wymagany.");
         this.incidentEngine = Objects.requireNonNull(incidentEngine, "Silnik awarii jest wymagany.");
+        this.ministryService = Objects.requireNonNull(ministryService, "Serwis ministerstwa jest wymagany.");
+        this.researchService = Objects.requireNonNull(researchService, "Serwis badań jest wymagany.");
+        this.tenderService = Objects.requireNonNull(tenderService, "Serwis przetargów jest wymagany.");
     }
 
     public GameState startNewGame(GameConfig config) {
         GameState state = mapGenerator.createInitialGameState(config);
         state.setPhase(GameState.GamePhase.NEW_YEAR);
         state.resetCurrentYearInvestmentSpending();
+        researchService.initializeTechnologies(state);
+        ministryService.initializeMinistry(state);
+        tenderService.generateAnnualTenders(state);
         state.setPhase(GameState.GamePhase.PLANNING);
         return state;
     }
@@ -100,33 +125,52 @@ public class GameEngine {
                 incidentBatch.totalCapacityPenalty()
         );
         MaintenanceService.MaintenanceSummary maintenanceSummary = maintenanceService.applyAnnualWear(state);
+        List<String> researchHighlights = researchService.advanceAnnualResearch(state);
+        TenderService.TenderResolutionResult tenderResult = tenderService.resolveAnnualTenders(state);
+
+        if (incidentBatch.trustPenalty() > 0) {
+            state.adjustMinistryTrust(-incidentBatch.trustPenalty());
+        }
+        if (tenderResult.trustDelta() != 0) {
+            state.adjustMinistryTrust(tenderResult.trustDelta());
+        }
+
+        MinistryService.MinistryEvaluationResult ministryResult = ministryService.evaluateYearMinistry(
+                state,
+                economy.passengersTransported(),
+                economy.freightTonsTransported()
+        );
 
         long incidentCosts = incidentBatch.totalFinancialCost();
         int incidentsCount = incidentBatch.incidents().size();
+        long totalTransportRevenue = economy.transportRevenue() + tenderResult.budgetAdjustment();
+        long totalMinistrySubsidy = economy.ministrySubsidy()
+                + ministryResult.bonusBudget()
+                - ministryResult.penaltyBudget();
 
-        long netOperating = economy.transportRevenue()
-                + economy.ministrySubsidy()
+        long netOperating = totalTransportRevenue
+                + totalMinistrySubsidy
                 - economy.operatingCosts()
                 - economy.maintenanceCosts()
                 - incidentCosts;
         state.adjustBudget(netOperating);
-        if (incidentBatch.trustPenalty() > 0) {
-            state.adjustMinistryTrust(-incidentBatch.trustPenalty());
-        }
 
         state.setPhase(GameState.GamePhase.EVALUATION);
 
         List<String> highlights = new ArrayList<>();
+        highlights.addAll(ministryResult.highlights());
+        highlights.addAll(researchHighlights);
+        highlights.addAll(tenderResult.highlights());
         highlights.addAll(incidentBatch.highlights());
         highlights.addAll(economy.highlights());
         highlights.addAll(maintenanceSummary.warnings());
-        evaluateGameOutcome(state, highlights);
+        ministryService.evaluateEndConditions(state, highlights);
 
         YearReport report = new YearReport(
                 state.getCurrentYear(),
                 startingBudget,
-                economy.transportRevenue(),
-                economy.ministrySubsidy(),
+                totalTransportRevenue,
+                totalMinistrySubsidy,
                 economy.operatingCosts(),
                 economy.maintenanceCosts(),
                 incidentCosts,
@@ -155,7 +199,19 @@ public class GameEngine {
         state.setPhase(GameState.GamePhase.NEW_YEAR);
         state.setCurrentYear(state.getCurrentYear() + 1);
         state.resetCurrentYearInvestmentSpending();
+        ministryService.handleNewYearPolitics(state);
+        tenderService.generateAnnualTenders(state);
         state.setPhase(GameState.GamePhase.PLANNING);
+    }
+
+    public void startTechnologyResearch(GameState state, String techId) {
+        ensurePlanningAllowed(state);
+        researchService.startResearch(state, techId);
+    }
+
+    public void submitTenderBid(GameState state, String tenderId) {
+        ensurePlanningAllowed(state);
+        tenderService.submitBid(state, tenderId);
     }
 
     public void setMaintenanceLevel(GameState state, GameState.MaintenanceLevel level) {
@@ -165,62 +221,16 @@ public class GameEngine {
 
     public long performNetworkPreventiveInspection(GameState state) {
         ensurePlanningAllowed(state);
-        return maintenanceService.performNetworkPreventiveInspection(state);
+        long cost = maintenanceService.performNetworkPreventiveInspection(state);
+        ministryService.refreshCurrentGoalProgress(state);
+        return cost;
     }
 
     public long performPreventiveTrackOverhaul(GameState state, String trackId) {
         ensurePlanningAllowed(state);
-        return maintenanceService.performPreventiveTrackOverhaul(state, trackId);
-    }
-
-    private void evaluateGameOutcome(GameState state, List<String> highlights) {
-        long bankruptcyThreshold = state.getConfig().getDifficulty().getBankruptcyThreshold();
-        if (state.getBudget() < bankruptcyThreshold) {
-            String reason = "Budżet spadł poniżej progu bankructwa (" + bankruptcyThreshold + " PLN).";
-            state.finishGame(GameState.GameStatus.BANKRUPTCY, reason);
-            highlights.add("BANKRUCTWO: " + reason);
-            return;
-        }
-
-        if (state.getMinistryTrust() <= 0) {
-            String reason = "Ministerstwo odwołało zarządcę z powodu utraty zaufania.";
-            state.finishGame(GameState.GameStatus.DISMISSED, reason);
-            highlights.add("ZWOLNIENIE: " + reason);
-            return;
-        }
-
-        GameConfig config = state.getConfig();
-        switch (config.getVictoryCondition()) {
-            case MODERNIZATION_TERM -> {
-                if (state.getCurrentYear() >= config.getTargetEndYear()) {
-                    if (state.getMinistryTrust() >= 40) {
-                        String reason = "Ukończono kadencję modernizacyjną do roku " + config.getTargetEndYear() + ".";
-                        state.finishGame(GameState.GameStatus.VICTORY, reason);
-                        highlights.add("SUKCES: " + reason);
-                    } else {
-                        String reason = "Zakończono kadencję ze zbyt niskim zaufaniem ministerstwa.";
-                        state.finishGame(GameState.GameStatus.DISMISSED, reason);
-                        highlights.add("PORAŻKA: " + reason);
-                    }
-                }
-            }
-            case RAIL_DOMINANCE -> {
-                if (state.getAverageRailShare() >= config.getTargetRailShare()) {
-                    String reason = "Osiągnięto docelowy udział kolei w rynku transportowym.";
-                    state.finishGame(GameState.GameStatus.VICTORY, reason);
-                    highlights.add("SUKCES: " + reason);
-                }
-            }
-            case GREEN_NETWORK -> {
-                if (state.getElectrificationRatio() >= 0.75 && state.getAverageTrackCondition() >= 75.0) {
-                    String reason = "Zbudowano nowoczesną i zelektryfikowaną sieć kolejową.";
-                    state.finishGame(GameState.GameStatus.VICTORY, reason);
-                    highlights.add("SUKCES: " + reason);
-                }
-            }
-            case SANDBOX -> {
-            }
-        }
+        long cost = maintenanceService.performPreventiveTrackOverhaul(state, trackId);
+        ministryService.refreshCurrentGoalProgress(state);
+        return cost;
     }
 
     public TrackSegment buildTrack(GameState state, String fromCityId, String toCityId,
@@ -258,6 +268,7 @@ public class GameEngine {
                 100.0
         );
         state.addTrack(track);
+        ministryService.refreshCurrentGoalProgress(state);
         return track;
     }
 
@@ -277,6 +288,7 @@ public class GameEngine {
         long cost = economyService.calculateTrackUpgradeCost(track, targetType, state.getConfig());
         state.spendForInvestment(cost);
         track.upgradeTo(targetType);
+        ministryService.refreshCurrentGoalProgress(state);
     }
 
     public void electrifyTrack(GameState state, String trackId) {
@@ -290,6 +302,7 @@ public class GameEngine {
         long cost = economyService.calculateTrackElectrificationCost(track, state.getConfig());
         state.spendForInvestment(cost);
         track.electrify();
+        ministryService.refreshCurrentGoalProgress(state);
     }
 
     public void repairTrack(GameState state, String trackId, double targetCondition) {
@@ -307,6 +320,7 @@ public class GameEngine {
         if (track.isDamaged() && clampedTarget >= 50.0) {
             track.setDamaged(false);
         }
+        ministryService.refreshCurrentGoalProgress(state);
     }
 
     public void upgradeStation(GameState state, String cityId) {
@@ -505,5 +519,17 @@ public class GameEngine {
 
     public IncidentEngine getIncidentEngine() {
         return incidentEngine;
+    }
+
+    public MinistryService getMinistryService() {
+        return ministryService;
+    }
+
+    public ResearchService getResearchService() {
+        return researchService;
+    }
+
+    public TenderService getTenderService() {
+        return tenderService;
     }
 }

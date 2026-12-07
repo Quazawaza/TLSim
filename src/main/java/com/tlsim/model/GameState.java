@@ -265,7 +265,9 @@ public class GameState {
     }
 
     public void addTechnology(Technology technology) {
-        technologies.add(Objects.requireNonNull(technology));
+        Objects.requireNonNull(technology);
+        technologies.removeIf(existing -> existing.getId().equals(technology.getId()));
+        technologies.add(technology);
     }
 
     public void addTender(Tender tender) {
