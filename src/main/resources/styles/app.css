@@ -1,0 +1,15 @@
+.root-pane {
+    -fx-background-color: #14141c;
+    -fx-font-family: "Segoe UI", "Inter", sans-serif;
+}
+
+.app-title {
+    -fx-text-fill: #f5f5fa;
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+}
+
+.app-subtitle {
+    -fx-text-fill: #b99cff;
+    -fx-font-size: 16px;
+}
